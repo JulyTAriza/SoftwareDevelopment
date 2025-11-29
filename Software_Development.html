@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Career Quest - Software Developer Career</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background: #0a0a0a;
+            font-family: 'Press Start 2P', monospace;
+            color: #fff;
+            overflow: hidden;
+        }
+        
+        .game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        /* CANVAS LAYERS */
+        #bgCanvas, #gameCanvas, #particleCanvas {
+            position: absolute;
+            top: 100px;
+            left: 0;
+        }
+        
+        #bgCanvas {
+            z-index: 1;
+        }
+        
+        #gameCanvas {
+            z-index: 2;
+            image-rendering: pixelated;
+            image-rendering: -moz-crisp-edges;
+            image-rendering: crisp-edges;
+        }
+        
+        #particleCanvas {
+            z-index: 3;
+            pointer-events: none;
+        }
+        
+        .hud {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            background: linear-gradient(180deg, rgba(10, 0, 20, 0.98) 0%, rgba(10, 0, 20, 0.85) 100%);
+            padding: 20px 40px;
+            z-index: 100;
+            border-bottom: 4px solid #b794f6;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 8px 32px rgba(183, 148, 246, 0.4);
+            backdrop-filter: blur(10px);
+        }
+        
+        .level-info {
+            font-size: 16px;
+            color: #00ffaa;
+            text-shadow: 0 0 20px #00ffaa, 0 0 40px #00ffaa;
+            animation: textGlow 2s ease-in-out infinite;
+        }
+        
+        @keyframes textGlow {
+            0%, 100% { text-shadow: 0 0 20px #00ffaa, 0 0 40px #00ffaa; }
+            50% { text-shadow: 0 0 30px #00ffaa, 0 0 60px #00ffaa, 0 0 80px #00ffaa; }
+        }
+        
+        .stars-collected {
+            font-size: 20px;
+            color: #ffd700;
+            text-shadow: 0 0 20px #ffd700, 0 0 40px #ffd700;
+            animation: starGlow 1.5s ease-in-out infinite;
+        }
+        
+        @keyframes starGlow {
+            0%, 100% { transform: scale(1); text-shadow: 0 0 20px #ffd700, 0 0 40px #ffd700; }
+            50% { transform: scale(1.1); text-shadow: 0 0 30px #ffd700, 0 0 60px #ffd700, 0 0 90px #ffd700; }
+        }
+        
+        .next-btn {
+            padding: 15px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: 3px solid #b794f6;
+            color: white;
+            font-family: 'Press Start 2P';
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 0 30px rgba(183, 148, 246, 0.6);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .next-btn::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(255,255,255,0.3), transparent);
+            transform: rotate(45deg);
+            transition: all 0.5s;
+        }
+        
+        .next-btn:hover::before {
+            left: 100%;
+        }
+        
+        .next-btn.active {
+            animation: btnPulse 1s infinite;
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+        
+        @keyframes btnPulse {
+            0%, 100% { 
+                transform: scale(1);
+                box-shadow: 0 0 30px rgba(245, 87, 108, 0.6);
+            }
+            50% { 
+                transform: scale(1.05);
+                box-shadow: 0 0 50px rgba(245, 87, 108, 0.9), 0 0 80px rgba(240, 147, 251, 0.5);
+            }
+        }
+        
+        .next-btn:hover:not(:disabled) {
+            transform: scale(1.1);
+            box-shadow: 0 0 60px rgba(183, 148, 246, 0.9);
+        }
+        
+        .next-btn:disabled {
+            background: #333;
+            border-color: #555;
+            cursor: not-allowed;
+            opacity: 0.5;
+            box-shadow: none;
+        }
+        
+        .info-modal {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: 8px solid #ffd700;
+            padding: 40px;
+            border-radius: 20px;
+            z-index: 200;
+            max-width: 800px;
+            width: 90%;
+            box-shadow: 0 0 100px rgba(255, 215, 0, 0.8), 0 0 200px rgba(102, 126, 234, 0.4);
+            animation: modalPop 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+        
+        @keyframes modalPop {
+            0% { transform: translate(-50%, -50%) scale(0) rotate(-180deg); opacity: 0; }
+            100% { transform: translate(-50%, -50%) scale(1) rotate(0deg); opacity: 1; }
+        }
+        
+        .modal-title {
+            color: #ffd700;
+            font-size: 22px;
+            margin-bottom: 25px;
+            text-align: center;
+            text-shadow: 4px 4px #000, 0 0 30px #ffd700;
+            animation: titlePulse 2s ease-in-out infinite;
+        }
+        
+        @keyframes titlePulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        
+        .modal-text {
+            color: white;
+            font-size: 14px;
+            line-height: 2;
+            margin-bottom: 30px;
+            text-align: center;
+            text-shadow: 2px 2px rgba(0,0,0,0.5);
+        }
+        
+        .modal-close {
+            background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
+            color: #000;
+            border: none;
+            padding: 15px 40px;
+            font-family: 'Press Start 2P';
+            font-size: 12px;
+            cursor: pointer;
+            display: block;
+            margin: 0 auto;
+            border-radius: 5px;
+            transition: all 0.3s;
+            box-shadow: 0 5px 15px rgba(255, 215, 0, 0.4);
+        }
+        
+        .modal-close:hover {
+            background: linear-gradient(135deg, #ffed4e 0%, #ffd700 100%);
+            transform: scale(1.1) translateY(-3px);
+            box-shadow: 0 8px 25px rgba(255, 215, 0, 0.6);
+        }
+        
+        .controls-hint {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(135deg, rgba(10, 0, 20, 0.95) 0%, rgba(30, 10, 60, 0.95) 100%);
+            padding: 20px 40px;
+            border-radius: 15px;
+            font-size: 11px;
+            color: #00ffaa;
+            z-index: 100;
+            border: 3px solid #00ffaa;
+            text-shadow: 0 0 10px #00ffaa;
+            box-shadow: 0 0 30px rgba(0, 255, 170, 0.4);
+            backdrop-filter: blur(10px);
+        }
+        
+        /* WELCOME SCREEN */
+        .welcome-screen {
+            position: fixed;
+            inset: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 400;
+            animation: fadeIn 0.5s;
+        }
+        
+        .welcome-title {
+            font-size: 48px;
+            color: #ffd700;
+            margin-bottom: 20px;
+            text-shadow: 5px 5px #000, 0 0 40px #ffd700, 0 0 80px #ffd700;
+            animation: float 2s infinite ease-in-out;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0) rotate(-2deg); }
+            50% { transform: translateY(-20px) rotate(2deg); }
+        }
+        
+        .welcome-subtitle {
+            font-size: 24px;
+            color: #fff;
+            margin-bottom: 40px;
+            text-shadow: 3px 3px rgba(0,0,0,0.5), 0 0 20px rgba(255,255,255,0.5);
+        }
+        
+        .welcome-text {
+            font-size: 14px;
+            color: #e0e0e0;
+            text-align: center;
+            line-height: 2;
+            max-width: 700px;
+            margin-bottom: 50px;
+            text-shadow: 2px 2px rgba(0,0,0,0.3);
+        }
+        
+        .start-btn {
+            padding: 20px 50px;
+            background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
+            color: #000;
+            border: none;
+            font-family: 'Press Start 2P';
+            font-size: 16px;
+            cursor: pointer;
+            border-radius: 10px;
+            animation: btnPulse 2s infinite;
+            transition: all 0.3s;
+            box-shadow: 0 10px 30px rgba(255, 215, 0, 0.5);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .start-btn::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(255,255,255,0.5), transparent);
+            transform: rotate(45deg);
+            animation: shimmer 3s infinite;
+        }
+        
+        @keyframes shimmer {
+            0% { left: -50%; }
+            100% { left: 150%; }
+        }
+        
+        .start-btn:hover {
+            transform: scale(1.15) translateY(-5px);
+            box-shadow: 0 15px 50px rgba(255, 215, 0, 0.8);
+        }
+        
+        /* COMPLETION SCREEN */
+        .completion-screen {
+            position: fixed;
+            inset: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 400;
+            animation: fadeIn 0.5s;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .completion-title {
+            font-size: 52px;
+            color: #ffd700;
+            margin-bottom: 30px;
+            text-shadow: 5px 5px #000, 0 0 40px #ffd700, 0 0 80px #ffd700;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        .completion-subtitle {
+            font-size: 20px;
+            color: #fff;
+            margin-bottom: 40px;
+            text-shadow: 3px 3px rgba(0,0,0,0.5);
+        }
+        
+        .completion-text {
+            font-size: 14px;
+            color: #e0e0e0;
+            text-align: center;
+            line-height: 2.2;
+            max-width: 800px;
+            margin-bottom: 50px;
+        }
+        
+        .completion-stars {
+            font-size: 80px;
+            margin-bottom: 30px;
+            animation: float 3s infinite;
+            filter: drop-shadow(0 0 20px #ffd700);
+        }
+        
+        .pixel-decoration {
+            position: absolute;
+            font-size: 60px;
+            opacity: 0.3;
+            animation: float 4s infinite;
+            filter: drop-shadow(0 0 10px currentColor);
+        }
+    </style>
+</head>
+<body>
+    <div id="welcomeScreen" class="welcome-screen">
+        <div class="pixel-decoration" style="top: 10%; left: 10%;">🎮</div>
+        <div class="pixel-decoration" style="top: 20%; right: 15%;">💻</div>
+        <div class="pixel-decoration" style="bottom: 15%; left: 20%;">⭐</div>
+        <div class="pixel-decoration" style="bottom: 25%; right: 10%;">🚀</div>
+        
+        <div class="welcome-title">🎮 CAREER QUEST 🎮</div>
+        <div class="welcome-subtitle">Software Developer Career</div>
+        <div class="welcome-text">
+            Welcome to an interactive journey through the Software Developer career!<br><br>
+            Explore 4 levels representing education, skills, experience, and goals in software development.<br>
+            Collect all stars to unlock achievements and progress to the next level.
+        </div>
+        <button class="start-btn" onclick="startGame()">START QUEST</button>
+    </div>
+    
+    <div class="game-container" style="display: none;" id="gameContainer">
+        <div class="hud">
+            <div class="level-info" id="levelInfo">LEVEL 1 - ACADEMIC BACKGROUND</div>
+            <div class="stars-collected" id="starsInfo">⭐ 0/3</div>
+            <button class="next-btn" id="nextBtn" onclick="nextLevel()" disabled>NEXT LEVEL</button>
+        </div>
+        
+        <canvas id="bgCanvas"></canvas>
+        <canvas id="gameCanvas"></canvas>
+        <canvas id="particleCanvas"></canvas>
+        
+        <div class="controls-hint">
+            🎮 Character moves automatically | Collect all ⭐ | Press "NEXT LEVEL" when ready
+        </div>
+    </div>
+    
+    <script>
+        let gameStarted = false;
+        
+        function startGame() {
+            document.getElementById('welcomeScreen').style.display = 'none';
+            document.getElementById('gameContainer').style.display = 'block';
+            gameStarted = true;
+            initGame();
+        }
+        
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const bgCanvas = document.getElementById('bgCanvas');
+        const bgCtx = bgCanvas.getContext('2d');
+        const particleCanvas = document.getElementById('particleCanvas');
+        const particleCtx = particleCanvas.getContext('2d');
+        
+        // Game dimensions
+        let GAME_WIDTH = window.innerWidth;
+        let GAME_HEIGHT = window.innerHeight - 100;
+        canvas.width = GAME_WIDTH;
+        canvas.height = GAME_HEIGHT;
+        bgCanvas.width = GAME_WIDTH;
+        bgCanvas.height = GAME_HEIGHT;
+        particleCanvas.width = GAME_WIDTH;
+        particleCanvas.height = GAME_HEIGHT;
+        
+        // Particle system
+        class Particle {
+            constructor(x, y, color, type = 'trail') {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 4;
+                this.vy = (Math.random() - 0.5) * 4;
+                this.life = 1;
+                this.decay = type === 'trail' ? 0.02 : 0.015;
+                this.size = Math.random() * 4 + 2;
+                this.color = color;
+                this.type = type;
+            }
+            
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.1;
+                this.life -= this.decay;
+                return this.life > 0;
+            }
+            
+            draw(ctx) {
+                ctx.save();
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = this.color;
+                ctx.fillRect(this.x, this.y, this.size, this.size);
+                ctx.restore();
+            }
+        }
+        
+        let particles = [];
+        
+        function createParticles(x, y, count, color, type = 'trail') {
+            for (let i = 0; i < count; i++) {
+                particles.push(new Particle(x, y, color, type));
+            }
+        }
+        
+        // Background stars with parallax
+        class BackgroundStar {
+            constructor() {
+                this.x = Math.random() * GAME_WIDTH;
+                this.y = Math.random() * GAME_HEIGHT;
+                this.size = Math.random() * 2 + 1;
+                this.speed = Math.random() * 0.5 + 0.1;
+                this.opacity = Math.random() * 0.5 + 0.5;
+            }
+            
+            update() {
+                this.y += this.speed;
+                if (this.y > GAME_HEIGHT) {
+                    this.y = 0;
+                    this.x = Math.random() * GAME_WIDTH;
+                }
+            }
+            
+            draw(ctx) {
+                ctx.fillStyle = `rgba(255, 255, 255, ${this.opacity})`;
+                ctx.fillRect(this.x, this.y, this.size, this.size);
+            }
+        }
+        
+        let bgStars = [];
+        for (let i = 0; i < 200; i++) {
+            bgStars.push(new BackgroundStar());
+        }
+        
+        // Game state
+        let currentLevel = 0;
+        let player = {
+            x: 100,
+            y: 0,
+            width: 40,
+            height: 40,
+            velocityY: 0,
+            velocityX: 0,
+            grounded: false,
+            lastPlatform: null
+        };
+        
+        const GRAVITY = 0.8;
+        const JUMP_POWER = -18;
+        const MOVE_SPEED = 4;
+        
+        // Levels data - LÓGICA DEL SEGUNDO CÓDIGO
+        const levels = [
+            {
+                id: 1,
+                name: "ACADEMIC BACKGROUND",
+                color: "#7c3aed",
+                secondColor: "#5b21b6",
+                particleColor: "#b794f6",
+                platforms: [
+                    {x: 0, y: GAME_HEIGHT - 100, w: GAME_WIDTH * 0.35, h: 100},
+                    {x: GAME_WIDTH * 0.25, y: GAME_HEIGHT - 220, w: GAME_WIDTH * 0.35, h: 50},
+                    {x: GAME_WIDTH * 0.45, y: GAME_HEIGHT - 350, w: GAME_WIDTH * 0.4, h: 50},
+                    {x: GAME_WIDTH * 0.1, y: GAME_HEIGHT - 480, w: GAME_WIDTH * 0.35, h: 50}
+                ],
+                stars: [
+                    {x: GAME_WIDTH * 0.15, y: GAME_HEIGHT - 150, collected: false, 
+                     text: "Software developers typically study Software Development Technology or related programs"},
+                    {x: GAME_WIDTH * 0.35, y: GAME_HEIGHT - 270, collected: false, 
+                     text: "Certifications like Microsoft AZ-900 and AI-900"},
+                    {x: GAME_WIDTH * 0.55, y: GAME_HEIGHT - 400, collected: false, 
+                     text: "Continuous learning through platforms like Platzi helps developers stay current with emerging technologies and industry best practices."}
+                ],
+                updateLogic: function(player, targetStar) {
+                    const distanceX = targetStar.x - player.x;
+                    const distanceY = targetStar.y - player.y;
+                    
+                    if (Math.abs(distanceX) > 25) {
+                        player.velocityX = distanceX > 0 ? MOVE_SPEED : -MOVE_SPEED;
+                    } else {
+                        player.velocityX = 0;
+                    }
+                    
+                    if (player.grounded) {
+                        if (targetStarIndex === 1 && Math.abs(distanceX) < 100) {
+                            player.velocityY = JUMP_POWER;
+                            player.grounded = false;
+                        }
+                        else if (targetStarIndex === 2 && Math.abs(distanceX) < 150) {
+                            player.velocityY = JUMP_POWER;
+                            player.grounded = false;
+                        }
+                    }
+                }
+            },
+            {
+                id: 2,
+                name: "TECHNICAL SKILLS",
+                color: "#ec4899",
+                secondColor: "#be185d",
+                particleColor: "#f9a8d4",
+                platforms: [
+                    {x: 0, y: GAME_HEIGHT - 100, w: GAME_WIDTH * 0.32, h: 100},
+                    {x: GAME_WIDTH * 0.23, y: GAME_HEIGHT - 230, w: GAME_WIDTH * 0.35, h: 50},
+                    {x: GAME_WIDTH * 0.02, y: GAME_HEIGHT - 360, w: GAME_WIDTH * 0.35, h: 50},
+                    {x: GAME_WIDTH * 0.45, y: GAME_HEIGHT - 490, w: GAME_WIDTH * 0.4, h: 50}
+                ],
+                stars: [
+                    {x: GAME_WIDTH * 0.1, y: GAME_HEIGHT - 150, collected: false, 
+                     text: "Python, VB .NET, C# .NET, and C++ for diverse applications across multiple platforms."},
+                    {x: GAME_WIDTH * 0.3, y: GAME_HEIGHT - 280, collected: false, 
+                     text: "React, Angular, Vue.js, Next.js, and Node.js for building dynamic, scalable, and responsive applications."},
+                    {x: GAME_WIDTH * 0.1, y: GAME_HEIGHT - 410, collected: false, 
+                     text: "Frontend and backend skills, plus database management and system infrastructure knowledge."}
+                ],
+                updateLogic: function(player, targetStar) {
+                    const distanceX = targetStar.x - player.x;
+                    const distanceY = targetStar.y - player.y;
+                    
+                    if (Math.abs(distanceX) > 20) {
+                        player.velocityX = distanceX > 0 ? MOVE_SPEED : -MOVE_SPEED;
+                    } else {
+                        player.velocityX = 0;
+                    }
+                    
+                    if (player.grounded) {
+                        if (targetStarIndex === 1 && Math.abs(distanceX) > 50 && Math.abs(distanceX) < 200) {
+                            player.velocityY = JUMP_POWER;
+                            player.grounded = false;
+                        }
+                        else if (targetStarIndex === 2 && distanceY < -50 && Math.abs(distanceX) < 100) {
+                            player.velocityY = JUMP_POWER * 1.1;
+                            player.grounded = false;
+                        }
+                    }
+                }
+            },
+            {
+                id: 3,
+                name: "WORK EXPERIENCE",
+                color: "#f59e0b",
+                secondColor: "#d97706",
+                particleColor: "#fbbf24",
+                platforms: [
+                    {x: 0, y: GAME_HEIGHT - 100, w: GAME_WIDTH * 0.3, h: 100},
+                    {x: GAME_WIDTH * 0.2, y: GAME_HEIGHT - 220, w: GAME_WIDTH * 0.4, h: 50},
+                    {x: GAME_WIDTH * 0.5, y: GAME_HEIGHT - 350, w: GAME_WIDTH * 0.35, h: 50},
+                    {x: GAME_WIDTH * 0.15, y: GAME_HEIGHT - 480, w: GAME_WIDTH * 0.42, h: 50}
+                ],
+                stars: [
+                    {x: GAME_WIDTH * 0.1, y: GAME_HEIGHT - 150, collected: false, 
+                     text: "Design and implement system modules, contributing to critical business operations across various industries."},
+                    {x: GAME_WIDTH * 0.35, y: GAME_HEIGHT - 270, collected: false, 
+                     text: "Database monitoring, management, and optimization to ensure high performance and system reliability."},
+                    {x: GAME_WIDTH * 0.25, y: GAME_HEIGHT - 400, collected: false, 
+                     text: "Created complex stored procedures for tax reporting, ensuring data accuracy and performance in critical financial systems."}
+                ],
+                updateLogic: function(player, targetStar) {
+                    const distanceX = targetStar.x - player.x;
+                    const distanceY = targetStar.y - player.y;
+                    
+                    if (Math.abs(distanceX) > 15) {
+                        player.velocityX = distanceX > 0 ? MOVE_SPEED : -MOVE_SPEED;
+                    } else {
+                        player.velocityX = 0;
+                    }
+                    
+                    if (player.grounded) {
+                        if (targetStarIndex === 1 && Math.abs(distanceX) > 80 && distanceY < -30) {
+                            player.velocityY = JUMP_POWER;
+                            player.grounded = false;
+                        }
+                        else if (targetStarIndex === 2 && distanceY < -50) {
+                            player.velocityY = JUMP_POWER * 1.2;
+                            player.grounded = false;
+                        }
+                        else if (Math.abs(distanceX) < 40 && Math.abs(distanceY) < 40 && !targetStar.collected) {
+                            player.velocityY = JUMP_POWER * 0.7;
+                            player.grounded = false;
+                        }
+                    }
+                }
+            },
+            {
+                id: 4,
+                name: "SOFT SKILLS & GOALS",
+                color: "#06b6d4",
+                secondColor: "#0891b2",
+                particleColor: "#67e8f9",
+                platforms: [
+                    {x: 0, y: GAME_HEIGHT - 100, w: GAME_WIDTH * 0.45, h: 100},
+                    {x: GAME_WIDTH * 0.35, y: GAME_HEIGHT - 250, w: GAME_WIDTH * 0.4, h: 50},
+                    {x: GAME_WIDTH * 0.1, y: GAME_HEIGHT - 380, w: GAME_WIDTH * 0.35, h: 50}
+                ],
+                stars: [
+                    {x: GAME_WIDTH * 0.15, y: GAME_HEIGHT - 150, collected: false, 
+                     text: "Strong communication, teamwork, and leadership skills"},
+                    {x: GAME_WIDTH * 0.45, y: GAME_HEIGHT - 300, collected: false, 
+                     text: "Organization, adaptability, responsibility, and attention to detail."},
+                    {x: GAME_WIDTH * 0.2, y: GAME_HEIGHT - 430, collected: false, 
+                     text: "AI, cloud computing, and automation for professionals committed to continuous learning."}
+                ],
+                updateLogic: function(player, targetStar) {
+                    const distanceX = targetStar.x - player.x;
+                    const distanceY = targetStar.y - player.y;
+                    
+                    if (Math.abs(distanceX) > 20) {
+                        player.velocityX = distanceX > 0 ? MOVE_SPEED : -MOVE_SPEED;
+                    } else {
+                        player.velocityX = 0;
+                    }
+                    
+                    if (player.grounded) {
+                        if (targetStarIndex === 1 && Math.abs(distanceX) < 120 && distanceY < -50) {
+                            player.velocityY = JUMP_POWER;
+                            player.grounded = false;
+                        }
+                        else if (targetStarIndex === 2 && Math.abs(distanceX) < 100 && distanceY < -80) {
+                            player.velocityY = JUMP_POWER * 1.1;
+                            player.grounded = false;
+                        }
+                        else if (distanceY < -40 && Math.abs(distanceX) < 150) {
+                            player.velocityY = JUMP_POWER;
+                            player.grounded = false;
+                        }
+                    }
+                }
+            }
+        ];
+        
+        let showingModal = false;
+        let targetStarIndex = 0;
+        let waitingAtStar = false;
+        let jumpCooldown = 0;
+        let stuckTimer = 0;
+        let lastPlayerX = 0;
+        
+        function resetPlayer() {
+            const currentLevelData = levels[currentLevel];
+            const firstPlatform = currentLevelData.platforms[0];
+            player.x = firstPlatform.x + 80;
+            player.y = firstPlatform.y - player.height - 5;
+            player.velocityY = 0;
+            player.velocityX = 0;
+            player.grounded = true;
+            player.lastPlatform = firstPlatform;
+            targetStarIndex = 0;
+            waitingAtStar = false;
+            jumpCooldown = 0;
+            stuckTimer = 0;
+            lastPlayerX = player.x;
+        }
+        
+        function initGame() {
+            resetPlayer();
+            updateHUD();
+            gameLoop();
+        }
+        
+        // Enhanced pixel character with glow
+        function drawPixelPlayer() {
+            const pixelSize = 4;
+            const x = player.x;
+            const y = player.y;
+            
+            const bodyPattern = [
+                [0,0,0,1,1,1,1,0,0,0],
+                [0,0,1,1,1,1,1,1,0,0],
+                [0,0,1,1,1,1,1,1,1,0],
+                [0,1,1,2,2,1,1,1,1,0],
+                [0,1,1,2,1,1,1,1,1,0],
+                [0,1,1,1,1,1,1,1,1,0],
+                [0,0,1,1,1,1,1,1,0,0],
+                [0,0,0,1,1,0,1,1,0,0],
+                [0,0,1,1,0,0,0,1,1,0],
+                [0,0,1,1,0,0,0,1,1,0]
+            ];
+            
+            // Glow effect
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = levels[currentLevel].particleColor;
+            
+            for (let row = 0; row < bodyPattern.length; row++) {
+                for (let col = 0; col < bodyPattern[row].length; col++) {
+                    if (bodyPattern[row][col] === 1) {
+                        ctx.fillStyle = '#535353';
+                        ctx.fillRect(x + col * pixelSize, y + row * pixelSize, pixelSize, pixelSize);
+                    } else if (bodyPattern[row][col] === 2) {
+                        ctx.fillStyle = '#fff';
+                        ctx.fillRect(x + col * pixelSize, y + row * pixelSize, pixelSize, pixelSize);
+                    }
+                }
+            }
+            
+            ctx.shadowBlur = 0;
+            
+            // Create trail particles
+            if (Math.abs(player.velocityX) > 0.5 || Math.abs(player.velocityY) > 1) {
+                createParticles(
+                    player.x + player.width / 2, 
+                    player.y + player.height / 2, 
+                    2, 
+                    levels[currentLevel].particleColor,
+                    'trail'
+                );
+            }
+        }
+        
+        function drawPixelStar(x, y, pulse = 0) {
+            const pixelSize = 5;
+            const starPattern = [
+                [0,0,1,0,0],
+                [0,1,1,1,0],
+                [1,1,1,1,1],
+                [0,1,1,1,0],
+                [1,0,1,0,1]
+            ];
+            
+            const scale = 1 + Math.sin(pulse) * 0.15;
+            
+            ctx.save();
+            ctx.translate(x + 12.5, y + 12.5);
+            ctx.scale(scale, scale);
+            ctx.translate(-12.5, -12.5);
+            
+            ctx.shadowBlur = 25 + Math.sin(pulse * 2) * 10;
+            ctx.shadowColor = '#ffd700';
+            ctx.fillStyle = '#ffd700';
+            
+            for (let row = 0; row < starPattern.length; row++) {
+                for (let col = 0; col < starPattern[row].length; col++) {
+                    if (starPattern[row][col] === 1) {
+                        ctx.fillRect(col * pixelSize, row * pixelSize, pixelSize, pixelSize);
+                    }
+                }
+            }
+            
+            ctx.restore();
+            
+            // Glow rings
+            ctx.save();
+            ctx.globalAlpha = 0.3 + Math.sin(pulse) * 0.2;
+            ctx.strokeStyle = '#ffd700';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(x + 12, y + 12, 20 + Math.sin(pulse * 2) * 5, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        }
+        
+        function checkPlatformCollision() {
+            const currentLevelData = levels[currentLevel];
+            player.grounded = false;
+            
+            for (let platform of currentLevelData.platforms) {
+                if (player.x + player.width - 15 > platform.x &&
+                    player.x + 15 < platform.x + platform.w &&
+                    player.y + player.height >= platform.y - 5 &&
+                    player.y + player.height <= platform.y + 15 &&
+                    player.velocityY >= 0) {
+                    
+                    player.y = platform.y - player.height;
+                    player.velocityY = 0;
+                    player.grounded = true;
+                    player.lastPlatform = platform;
+                    
+                    // Landing particles
+                    createParticles(
+                        player.x + player.width / 2,
+                        player.y + player.height,
+                        8,
+                        levels[currentLevel].particleColor,
+                        'burst'
+                    );
+                    
+                    return true;
+                }
+            }
+            return false;
+        }
+        
+        function updatePlayer() {
+            const currentLevelData = levels[currentLevel];
+            
+            if (jumpCooldown > 0) jumpCooldown--;
+            
+            if (Math.abs(player.x - lastPlayerX) < 2 && player.grounded) {
+                stuckTimer++;
+            } else {
+                stuckTimer = 0;
+            }
+            lastPlayerX = player.x;
+            
+            if (!showingModal && targetStarIndex < currentLevelData.stars.length && !waitingAtStar) {
+                const targetStar = currentLevelData.stars[targetStarIndex];
+                
+                if (!targetStar.collected) {
+                    currentLevelData.updateLogic(player, targetStar);
+                    
+                    if (stuckTimer > 90) {
+                        player.velocityY = JUMP_POWER;
+                        player.grounded = false;
+                        stuckTimer = 0;
+                    }
+                }
+            }
+            
+            player.x += player.velocityX;
+            player.velocityY += GRAVITY;
+            player.y += player.velocityY;
+            
+            if (player.x < 20) player.x = 20;
+            if (player.x + player.width > GAME_WIDTH - 20) player.x = GAME_WIDTH - player.width - 20;
+            
+            if (player.y > GAME_HEIGHT + 200) {
+                resetPlayer();
+                return;
+            }
+            
+            checkPlatformCollision();
+            
+            currentLevelData.stars.forEach((star, index) => {
+                if (!star.collected) {
+                    const dx = Math.abs(player.x - star.x);
+                    const dy = Math.abs(player.y - star.y);
+                    
+                    if (dx < 60 && dy < 60) {
+                        star.collected = true;
+                        waitingAtStar = true;
+                        player.velocityX = 0;
+                        
+                        // Star collection particles
+                        createParticles(star.x + 12, star.y + 12, 30, '#ffd700', 'burst');
+                        
+                        showModal(star.text);
+                        
+                        setTimeout(() => {
+                            targetStarIndex = index + 1;
+                            waitingAtStar = false;
+                            stuckTimer = 0;
+                        }, 800);
+                    }
+                }
+            });
+            
+            updateHUD();
+        }
+        
+        let pulseTime = 0;
+        
+        function drawLevel() {
+            const level = levels[currentLevel];
+            
+            // Clear canvases
+            ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+            bgCtx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+            
+            // Background gradient (static - drawn on bgCanvas)
+            const gradient = bgCtx.createLinearGradient(0, 0, 0, GAME_HEIGHT);
+            gradient.addColorStop(0, level.color);
+            gradient.addColorStop(1, level.secondColor);
+            bgCtx.fillStyle = gradient;
+            bgCtx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+            
+            // Animated background stars
+            bgStars.forEach(star => {
+                star.update();
+                star.draw(bgCtx);
+            });
+            
+            // Platforms with enhanced visuals
+            level.platforms.forEach(platform => {
+                // Platform shadow
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+                ctx.fillRect(platform.x + 5, platform.y + 5, platform.w, platform.h);
+                
+                // Main platform
+                const platformGradient = ctx.createLinearGradient(
+                    platform.x, platform.y, 
+                    platform.x, platform.y + platform.h
+                );
+                platformGradient.addColorStop(0, '#a0826d');
+                platformGradient.addColorStop(1, '#654321');
+                ctx.fillStyle = platformGradient;
+                ctx.fillRect(platform.x, platform.y, platform.w, platform.h);
+                
+                // Platform top highlight
+                ctx.fillStyle = '#c9a97b';
+                ctx.fillRect(platform.x, platform.y, platform.w, 8);
+                
+                // Enhanced brick texture
+                ctx.strokeStyle = '#5a3921';
+                ctx.lineWidth = 2;
+                const brickWidth = 30;
+                const brickHeight = 15;
+                for (let i = 0; i < platform.w; i += brickWidth) {
+                    for (let j = 0; j < platform.h; j += brickHeight) {
+                        ctx.strokeRect(platform.x + i, platform.y + j, brickWidth, brickHeight);
+                    }
+                }
+                
+                // Platform glow
+                ctx.save();
+                ctx.globalAlpha = 0.3;
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = level.particleColor;
+                ctx.strokeStyle = level.particleColor;
+                ctx.lineWidth = 2;
+                ctx.strokeRect(platform.x, platform.y, platform.w, platform.h);
+                ctx.restore();
+            });
+            
+            // Stars with animation
+            pulseTime += 0.05;
+            level.stars.forEach((star) => {
+                if (!star.collected) {
+                    drawPixelStar(star.x, star.y, pulseTime);
+                }
+            });
+        }
+        
+        function updateParticles() {
+            particleCtx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+            
+            particles = particles.filter(particle => {
+                const alive = particle.update();
+                if (alive) particle.draw(particleCtx);
+                return alive;
+            });
+        }
+        
+        function updateHUD() {
+            const level = levels[currentLevel];
+            const totalStars = level.stars.length;
+            const collectedInLevel = level.stars.filter(s => s.collected).length;
+            
+            document.getElementById('levelInfo').textContent = 
+                `LEVEL ${currentLevel + 1} - ${level.name}`;
+            document.getElementById('starsInfo').textContent = 
+                `⭐ ${collectedInLevel}/${totalStars}`;
+            
+            const nextBtn = document.getElementById('nextBtn');
+            if (collectedInLevel === totalStars) {
+                nextBtn.disabled = false;
+                nextBtn.classList.add('active');
+            } else {
+                nextBtn.disabled = true;
+                nextBtn.classList.remove('active');
+            }
+        }
+        
+        function showModal(text) {
+            showingModal = true;
+            
+            const modal = document.createElement('div');
+            modal.className = 'info-modal';
+            modal.id = 'infoModal';
+            modal.innerHTML = `
+                <div class="modal-title">⭐ CAREER INSIGHT UNLOCKED! ⭐</div>
+                <div class="modal-text">${text}</div>
+                <button class="modal-close" onclick="closeModal()">CONTINUE (Press Enter)</button>
+            `;
+            document.body.appendChild(modal);
+        }
+        
+        function closeModal() {
+            const modal = document.getElementById('infoModal');
+            if (modal) {
+                modal.remove();
+            }
+            showingModal = false;
+        }
+        
+        function nextLevel() {
+            if (currentLevel < levels.length - 1) {
+                currentLevel++;
+                resetPlayer();
+                updateHUD();
+            } else {
+                showCompletionScreen();
+            }
+        }
+        
+        function showCompletionScreen() {
+            document.getElementById('gameContainer').style.display = 'none';
+            
+            const screen = document.createElement('div');
+            screen.className = 'completion-screen';
+            screen.innerHTML = `
+                <div class="pixel-decoration" style="top: 8%; left: 8%;">🎓</div>
+                <div class="pixel-decoration" style="top: 15%; right: 12%;">💻</div>
+                <div class="pixel-decoration" style="bottom: 12%; left: 15%;">⚡</div>
+                <div class="pixel-decoration" style="bottom: 20%; right: 8%;">🚀</div>
+                
+                <div class="completion-stars">⭐⭐⭐</div>
+                <div class="completion-title">QUEST COMPLETED!</div>
+                <div class="completion-subtitle">Software Developer Career Path</div>
+                <div class="completion-text">
+                    🎮 Congratulations! All career levels explored! 🎮<br><br>
+                    You have successfully discovered the complete software developer journey:<br>
+                    ✓ Academic Background & Education<br>
+                    ✓ Technical Skills & Technologies<br>
+                    ✓ Work Experience & Responsibilities<br>
+                    ✓ Soft Skills & Future Opportunities<br><br>
+                    <strong style="color: #ffd700;">Software development offers exciting opportunities in our digital world!</strong>
+                </div>
+            `;
+            document.body.appendChild(screen);
+        }
+        
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && showingModal) {
+                closeModal();
+            }
+        });
+        
+        window.addEventListener('resize', () => {
+            GAME_WIDTH = window.innerWidth;
+            GAME_HEIGHT = window.innerHeight - 100;
+            canvas.width = GAME_WIDTH;
+            canvas.height = GAME_HEIGHT;
+            bgCanvas.width = GAME_WIDTH;
+            bgCanvas.height = GAME_HEIGHT;
+            particleCanvas.width = GAME_WIDTH;
+            particleCanvas.height = GAME_HEIGHT;
+        });
+        
+        function gameLoop() {
+            if (gameStarted) {
+                if (!showingModal) {
+                    updatePlayer();
+                }
+                updateParticles();
+                drawLevel();
+                drawPixelPlayer();
+            }
+            requestAnimationFrame(gameLoop);
+        }
+        
+        gameLoop();
+    </script>
+</body>
+</html>
